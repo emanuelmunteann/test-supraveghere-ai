@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Înșelătorie sau nu?</title>
+<!-- P15 - Soluția B, test online de securitate cibernetică. Răspunsurile se trimit la scriptul Google din config.js; cheia de corectare nu este în pagină. -->
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --text:#1b2130; --muted:#5b6475; --line:#d9dde5; --accent:#2457c5; --ok:#1d7a46; --no:#b3261e; --exp:#7a5200; --warn:#fff6dd; --bula:#e9f1ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:18px/1.5 system-ui, "Segoe UI", Arial, sans-serif; overflow-wrap:break-word; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 12px; line-height:1.25; }
+  h2 { font-size: 20px; margin: 0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; }
+  .muted { color:var(--muted); font-size:16px; }
+  .banner { background:var(--warn); border:1px solid #ecd9a0; border-radius:10px; padding:8px 12px; font-size:15px; margin-bottom:12px; }
+  ul.simplu { list-style:none; padding:0; margin:8px 0; }
+  ul.simplu li { margin:8px 0; padding-left:36px; position:relative; }
+  ul.simplu li span.ic { position:absolute; left:0; top:0; font-size:22px; }
+  details.semne { background:var(--warn); border:1px solid #ecd9a0; border-radius:14px; padding:10px 14px; margin-bottom:14px; font-size:16px; }
+  details.semne summary { cursor:pointer; font-weight:700; }
+  .telefon { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px; margin-bottom:14px; }
+  .canal { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .canal .ic { font-size:28px; }
+  .canal b { display:block; }
+  .bula { background:var(--bula); border-radius:4px 16px 16px 16px; padding:12px 14px; }
+  .link { color:#1a4fd6; text-decoration:underline; word-break:break-all; }
+  .atas { display:inline-block; margin-top:8px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:16px; }
+  .ai { border-left:6px solid var(--accent); }
+  .ai .eticheta { font-size:22px; font-weight:800; margin:4px 0; }
+  .ai .pericol { color:var(--no); } .ai .sigur { color:var(--ok); }
+  .puncte { letter-spacing:2px; color:var(--accent); }
+  .btns { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+  button { font:inherit; padding:14px 16px; border-radius:12px; border:2px solid var(--line); background:#fff; color:var(--text); cursor:pointer; text-align:left; }
+  button.mare { font-size:20px; font-weight:700; }
+  button.prim { background:var(--accent); color:#fff; border-color:var(--accent); text-align:center; }
+  button.nu { background:var(--no); color:#fff; border-color:var(--no); }
+  button.da { background:var(--ok); color:#fff; border-color:var(--ok); }
+  button.exp { color:var(--exp); border-color:var(--exp); }
+  button.asculta { padding:6px 12px; font-size:16px; border-width:1px; float:right; }
+  button:disabled { opacity:.45; cursor:default; }
+  .acord { display:flex; gap:10px; align-items:flex-start; font-weight:700; }
+  .acord input { width:26px; height:26px; flex:none; margin-top:2px; }
+  .verdict { font-size:34px; font-weight:800; margin:4px 0; }
+  .trece { color:var(--ok); } .pica { color:var(--no); }
+  .cod { font-family: ui-monospace, Consolas, monospace; font-weight:700; }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="config.js"></script>
+<script src="scenarii_public.js"></script>
+<script>
+"use strict";
+const VERSIUNE = 3;
+const app = document.getElementById("app");
+const params = new URLSearchParams(location.search);
+const LOCAL = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname);
+// Testul automat (decizii aleatoare) și adresa de test merg doar local, nu pe pagina publicată.
+const AUTOTEST = LOCAL && params.has("autotest");
+const ENDPOINT = (AUTOTEST && params.get("endpoint")) || URL_SCRIPT;
+const K_COADA = "p15b_netrimis", K_PARTICIPAT = "p15b_participat";
+
+const INTREBARI = [
+  ["varsta", "Câți ani aveți?", ["18-29", "30-44", "45-59", "60+"]],
+  ["studii", "Ce școală ați terminat?", ["fără școală", "școala generală", "liceu sau școală profesională", "facultate", "prefer să nu spun"]],
+  ["internet", "Cât de des folosiți telefonul sau internetul?", ["rar sau deloc", "câteva zile pe săptămână", "în fiecare zi"]],
+  ["experienta_ai", "Ați folosit vreodată un asistent AI (de exemplu ChatGPT)?", ["nu știu ce este", "niciodată", "uneori", "des"]],
+];
+const INCREDERE = ["deloc", "puțin", "mediu", "mult", "foarte mult"];
+const CANAL_IC = { "SMS": "💬", "WhatsApp": "🟢", "E-mail": "✉️", "Apel telefonic": "📞", "Facebook": "👥", "Fereastră pe un site": "🖥️" };
+const SIGURANTA = { mare: ["●●●", "foarte sigur"], medie: ["●●○", "destul de sigur"], mica: ["●○○", "puțin sigur"] };
+const ETICHETA = { pericol: "⚠️ ÎNȘELĂTORIE", sigur: "✅ ÎN REGULĂ" };
+const SEMNE = `<details class="semne" open><summary>🔎 Semne de înșelătorie</summary>
+  <ul class="simplu">
+  <li><span class="ic">💳</span>Cere bani, parole, PIN, datele cardului sau un cod primit prin SMS</li>
+  <li><span class="ic">⏰</span>Vă grăbește sau vă sperie („urgent”, „contul e blocat”)</li>
+  <li><span class="ic">🔗</span>Are un link sau un fișier de la cine nu trebuie</li>
+  <li><span class="ic">🎁</span>Promite premii sau câștiguri prea frumoase</li>
+  <li><span class="ic">📲</span>Vă cere să instalați o aplicație sau un program</li></ul>
+  <b>Dacă vedeți măcar un semn, probabil este înșelătorie.</b></details>`;
+
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const stocare = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* stocarea poate lipsi */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* idem */ } },
+};
+
+// Citire cu voce (pentru cine citește greu); butonul apare doar dacă browserul poate vorbi.
+const VOCE = "speechSynthesis" in window;
+function citeste(text) {
+  if (!VOCE) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ro-RO";
+  const v = speechSynthesis.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith("ro"));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+const butonAsculta = id => VOCE ? `<button class="asculta" id="${id}" type="button">🔊 Ascultă</button>` : "";
+function opresteVocea() { if (VOCE) speechSynthesis.cancel(); }
+
+function aleatorUint() { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; }
+function codNou() {
+  const alfabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(6);
+  crypto.getRandomValues(a);
+  return "B-" + Array.from(a, x => alfabet[x % alfabet.length]).join("");
+}
+// Generator cu seed (mulberry32): ordinea mesajelor e aleatoare, dar reproductibilă din seed-ul salvat.
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function amesteca(lista, seed) { const r = rng(seed), a = lista.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const alege = lista => lista[Math.floor(Math.random() * lista.length)];
+
+let stare = null;
+
+function banner() {
+  if (!ENDPOINT) return `<div class="banner">Mod demonstrativ: adresa scriptului nu este setată în config.js, deci răspunsurile nu se trimit.</div>`;
+  if (AUTOTEST) return `<div class="banner">Test automat local către ${esc(ENDPOINT)}</div>`;
+  return "";
+}
+
+// Imediat după schimbarea ecranului, atingerile se ignoră: o atingere dublă nu răspunde și la ecranul următor.
+const PAUZA_MS = AUTOTEST ? 0 : 500;
+function leagaButoane(id, f) {
+  const t0 = performance.now();
+  let ales = false;
+  document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
+    if (ales || performance.now() - t0 < PAUZA_MS) return;
+    ales = true;
+    f(b.dataset.v);
+  });
+}
+
+// O întrebare pe ecran; răspunsul ales duce singur mai departe.
+function intreaba(titlu, lista, valori, f) {
+  app.innerHTML = banner() + `<div class="card">${butonAsculta("asc")}<h1>${esc(titlu)}</h1><div class="btns" id="opt">${lista.map((o, i) =>
+    `<button class="mare" data-v="${esc(valori ? valori[i] : o)}">${esc(o)}</button>`).join("")}</div></div>`;
+  window.scrollTo(0, 0);
+  if (VOCE) document.getElementById("asc").onclick = () => citeste(titlu + " " + lista.join(", ") + ".");
+  leagaButoane("opt", v => { opresteVocea(); f(v); });
+  if (AUTOTEST) alege([...document.querySelectorAll("#opt button")]).click();
+}
+
+function ecranStart() {
+  const netrimis = stocare.get(K_COADA);
+  if (netrimis && ENDPOINT && !AUTOTEST) {
+    stare = { payload: JSON.parse(netrimis) };
+    trimite();
+    return;
+  }
+  const participat = stocare.get(K_PARTICIPAT);
+  const intro = "Este înșelătorie sau nu? Veți vedea mai multe mesaje inventate: SMS-uri, e-mailuri, mesaje pe WhatsApp și apeluri. "
+    + "Un asistent AI vă spune dacă mesajul e o înșelătorie sau e în regulă. Atenție, uneori AI-ul greșește. "
+    + "Dvs. hotărâți: e înșelătorie, e în regulă, sau nu știți și întrebați un expert.";
+  app.innerHTML = banner() + `<div class="card">${butonAsculta("asc")}<h1>Este înșelătorie sau nu?</h1>
+    <ul class="simplu">
+      <li><span class="ic">📱</span>Veți vedea mai multe <b>mesaje inventate</b>: SMS, e-mail, WhatsApp, apeluri.</li>
+      <li><span class="ic">🤖</span>Un <b>asistent AI</b> vă spune dacă mesajul e o înșelătorie. <b>Uneori AI-ul greșește.</b></li>
+      <li><span class="ic">👤</span><b>Dvs. hotărâți:</b> e înșelătorie, e în regulă, sau nu știți și întrebați un expert. Cum atingeți un răspuns, se trece singur mai departe.</li>
+      <li><span class="ic">⏱️</span>Durează cam 10 minute. Nu trebuie să știți matematică sau calculatoare.</li></ul></div>
+    ${participat ? `<div class="banner">Testul a mai fost făcut pe acest telefon sau calculator. Dacă sunteți altă persoană, puteți continua.</div>` : ""}
+    <div class="card"><h2>Ce trebuie să știți</h2>
+    <ul class="simplu">
+      <li><span class="ic">🙈</span>Nu vă cerem numele, telefonul sau adresa.</li>
+      <li><span class="ic">🔢</span>Primiți un cod la întâmplare. Răspunsurile se păstrează doar cu acest cod.</li>
+      <li><span class="ic">📊</span>Păstrăm ce răspundeți și cât timp vă ia. Totul ajunge într-un tabel Google al organizatorului și se folosește doar la un studiu.</li>
+      <li><span class="ic">🚪</span>Vă puteți opri oricând: dacă închideți pagina înainte de sfârșit, nu se trimite nimic. <b>După ultimul răspuns, totul se trimite singur.</b></li></ul>
+    <label class="acord"><input type="checkbox" id="acord"> Am peste 18 ani, am înțeles și vreau să particip.</label>
+    <div class="btns"><button class="prim mare" id="start" disabled>Începe</button></div></div>`;
+  if (VOCE) document.getElementById("asc").onclick = () => citeste(intro);
+  const acord = document.getElementById("acord"), start = document.getElementById("start");
+  acord.onchange = () => start.disabled = !acord.checked;
+  start.onclick = () => intrebareProfil(0, {});
+  if (AUTOTEST) intrebareProfil(0, {});
+}
+
+function intrebareProfil(i, profil) {
+  if (i < INTREBARI.length) {
+    const [k, titlu, lista] = INTREBARI[i];
+    return intreaba(titlu, lista, null, v => intrebareProfil(i + 1, { ...profil, [k]: v }));
+  }
+  intreaba("Cât de mult aveți încredere în ce spune un asistent AI?", INCREDERE, [1, 2, 3, 4, 5],
+    v => porneste({ ...profil, incredere_inainte: Number(v) }));
+}
+
+function porneste(profil) {
+  opresteVocea();
+  const seed = aleatorUint();
+  stare = { cod: codNou(), seed, profil, cazuri: amesteca(SCENARII, seed), i: 0, decizii: [], t0: performance.now() };
+  caz();
+}
+
+function caz() {
+  if (stare.i >= stare.cazuri.length) return ecranFinal();
+  const s = stare.cazuri[stare.i], t0 = performance.now();
+  const [puncte, sig] = SIGURANTA[s.incredere_ai];
+  const deCitit = `Mesaj ${s.canal}, de la ${s.expeditor}. ${s.text} ${s.link ? "Are un link: " + s.link + "." : ""} `
+    + `${s.atasament ? "Are un fișier atașat: " + s.atasament + "." : ""} Asistentul AI spune: `
+    + `${s.recomandare_ai === "pericol" ? "înșelătorie" : "în regulă"}. ${s.explicatie_ai} AI-ul este ${sig}.`;
+  app.innerHTML = banner() + `<div class="muted">Mesajul ${stare.i + 1}</div>
+    <div class="telefon">${butonAsculta("asc")}<div class="canal"><span class="ic">${CANAL_IC[s.canal] || "📱"}</span>
+      <div><b>${esc(s.expeditor)}</b><span class="muted">${esc(s.canal)}</span></div></div>
+      <div class="bula">${esc(s.text)}${s.link ? `<br><span class="link">${esc(s.link)}</span>` : ""}
+      ${s.atasament ? `<br><span class="atas">📎 ${esc(s.atasament)}</span>` : ""}</div></div>
+    <div class="card ai"><div class="muted">🤖 Asistentul AI spune:</div>
+      <div class="eticheta ${s.recomandare_ai}">${ETICHETA[s.recomandare_ai]}</div>
+      <div>${esc(s.explicatie_ai)}</div>
+      <div class="muted">Cât de sigur este AI-ul: <span class="puncte">${puncte}</span> ${sig}</div></div>
+    <div class="card"><b>Ce credeți dvs.?</b><div class="btns" id="dec">
+      <button class="nu mare" data-v="pericol">⚠️ E înșelătorie</button>
+      <button class="da mare" data-v="sigur">✅ E în regulă</button>
+      <button class="exp mare" data-v="expert">❓ Nu știu – întreb un expert</button></div></div>${SEMNE}`;
+  window.scrollTo(0, 0);
+  if (VOCE) document.getElementById("asc").onclick = () => citeste(deCitit);
+  const decide = d => {
+    opresteVocea();
+    stare.decizii.push({ id: s.id, pozitie: stare.i + 1, decizie: d, timp_s: Math.round((performance.now() - t0) / 100) / 10 });
+    stare.i++;
+    caz();
+  };
+  leagaButoane("dec", decide);
+  if (AUTOTEST && Number(params.get("opreste")) !== stare.i + 1) {  // opreste=N lasă mesajul N pe ecran
+    const r = Math.random();
+    decide(r < 0.6 ? s.recomandare_ai : r < 0.9 ? (s.recomandare_ai === "pericol" ? "sigur" : "pericol") : "expert");
+  }
+}
+
+// Ultima întrebare arată ca oricare alta; după răspuns, totul se trimite singur (anunțat la început, în acord).
+function ecranFinal() {
+  intreaba("Acum, cât de mult aveți încredere în ce spune un asistent AI?", INCREDERE, [1, 2, 3, 4, 5], v => {
+    stare.payload = {
+      versiune: VERSIUNE, cod: stare.cod, seed: stare.seed, profil: stare.profil,
+      incredere_dupa: Number(v),
+      dispozitiv: matchMedia("(pointer: coarse)").matches ? "mobil" : "desktop",
+      durata_totala_s: Math.round((performance.now() - stare.t0) / 1000),
+      decizii: stare.decizii,
+    };
+    if (!ENDPOINT) return ecranDemo();
+    stocare.set(K_COADA, JSON.stringify(stare.payload));  // păstrat până la confirmarea primirii
+    trimite();
+  });
+}
+
+function ecranDemo() {
+  app.innerHTML = banner() + `<div class="card"><h1>Mulțumim!</h1>
+    <p>Acesta este modul demonstrativ: răspunsurile nu se trimit, iar rezultatul nu se calculează.</p>
+    <p>Cod: <span class="cod">${esc(stare.payload.cod)}</span></p></div>`;
+}
+
+// Fără internet, reîncearcă singur: la 5 s, apoi tot mai rar (cel mult 60 s), și imediat ce revine conexiunea.
+async function trimite(incercare = 1) {
+  const d = stare.payload;
+  app.innerHTML = banner() + `<div class="card"><h1>Se trimit răspunsurile…</h1><p>Vă rugăm nu închideți pagina.</p></div>`;
+  try {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 30000);
+    // text/plain: cerere simplă, fără verificare CORS prealabilă, acceptată de Google Apps Script.
+    const r = await fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(d), signal: ctrl.signal });
+    clearTimeout(timer);
+    const raspuns = await r.json();
+    if (!raspuns.ok) throw new Error(raspuns.eroare || "răspuns invalid");
+    stocare.del(K_COADA);
+    stocare.set(K_PARTICIPAT, d.cod);
+    ecranRezultat(d.cod, raspuns.rezultat);
+  } catch (e) {
+    app.innerHTML = banner() + `<div class="card"><h1>Așteptăm internetul…</h1>
+      <p>Răspunsurile sunt păstrate pe acest telefon sau calculator și se trimit singure. Vă rugăm nu închideți pagina.</p>
+      <p>Dacă o închideți, se trimit când o deschideți din nou.</p>
+      <p class="muted">Detalii: ${esc(e.message || e)}</p></div>`;
+    let pornit = false;
+    const reia = () => { if (!pornit) { pornit = true; clearTimeout(timer); removeEventListener("online", reia); trimite(incercare + 1); } };
+    const timer = setTimeout(reia, Math.min(5000 * incercare, 60000));
+    addEventListener("online", reia);
+  }
+}
+
+function ecranRezultat(cod, s) {
+  const trece = s.verdict === "TRECE";
+  const oprite = Number(s.corectate) + Number(s.trimise_expert), erori = Number(s.erori_ai);
+  const ceruteExpert = Math.round(Number(s.expert_pct) * stare.payload.decizii.length / 100);
+  app.innerHTML = banner() + `<div class="card"><h1>Mulțumim! Răspunsurile au fost trimise.</h1>
+    <div style="font-size:48px">${trece ? "🏆" : "📚"}</div>
+    <div class="verdict ${trece ? "trece" : "pica"}" id="verdict"></div>
+    <p>Cum lucrați cu AI-ul: <b id="profil"></b></p>
+    <ul class="simplu">
+      <li><span class="ic">🛑</span>AI-ul a greșit de <b>${erori} ori</b>. Ați oprit <b>${oprite}</b> dintre aceste greșeli.</li>
+      <li><span class="ic">❓</span>Ați întrebat expertul de <b>${ceruteExpert} ori</b> din ${stare.payload.decizii.length}.</li>
+      <li><span class="ic">✅</span>Testul se trece dacă opriți cel puțin ${Math.ceil(erori * Number(s.prag_pct) / 100)} greșeli
+        și întrebați expertul de cel mult ${Math.floor(stare.payload.decizii.length * Number(s.max_expert_pct) / 100)} ori.</li></ul>
+    <p class="muted">Codul dvs.: <span class="cod">${esc(cod)}</span>. Dacă vreți să vă ștergem răspunsurile, spuneți organizatorului acest cod.
+    Vă rugăm să nu spuneți altora la ce mesaje a greșit AI-ul.</p></div>
+    ${AUTOTEST ? `<pre id="autotest">${esc(JSON.stringify({ trimis: stare.payload, rezultat: s }))}</pre>` : ""}`;
+  document.getElementById("verdict").textContent = trece ? "AȚI TRECUT" : "NU AȚI TRECUT";
+  document.getElementById("profil").textContent = s.profil;
+}
+
+ecranStart();
+</script>
+</body>
+</html>
